@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ArtSense Studio — Ассистент художника</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bgDark: '#08080e',
+            accentBlue: '#3b82f6',
+            accentPurple: '#8b5cf6',
+            accentRed: '#ef4444',
+            accentRose: '#f43f5e',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #08080e;
+      color: #f8fafc;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+    .glass-panel {
+      background: rgba(16, 17, 28, 0.68);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 14px 44px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+    }
+    .glass-card {
+      background: rgba(25, 27, 44, 0.58);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .glass-card:hover {
+      border-color: rgba(139, 92, 246, 0.45);
+      background: rgba(33, 36, 56, 0.76);
+    }
+    .bg-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(115px);
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.38;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+    @keyframes floatOrb {
+      0% { transform: translate(0px, 0px) scale(1); }
+      100% { transform: translate(35px, -25px) scale(1.08); }
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 12px;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #08080e;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #08080e;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.8);
+      cursor: pointer;
+    }
+    .proportion-grid-overlay {
+      background-image:
+        linear-gradient(to right, rgba(59, 130, 246, 0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(59, 130, 246, 0.45) 1px, transparent 1px),
+        linear-gradient(to right, transparent calc(50% - 0.5px), rgba(244, 63, 94, 0.65) 50%, transparent calc(50% + 0.5px)),
+        linear-gradient(to bottom, transparent calc(50% - 0.5px), rgba(244, 63, 94, 0.65) 50%, transparent calc(50% + 0.5px));
+      background-size: 33.333% 33.333%, 33.333% 33.333%, 100% 100%, 100% 100%;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(8, 8, 14, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.35);
+      border-radius: 999px;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+    .ai-pulse {
+      animation: pulseRing 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-accentPurple selection:text-white pb-24 md:pb-10">
+
+  <div class="bg-orb w-80 h-80 md:w-[32rem] md:h-[32rem] bg-accentBlue -top-24 -left-24"></div>
+  <div class="bg-orb w-96 h-96 md:w-[36rem] md:h-[36rem] bg-accentPurple top-1/3 -right-32" style="animation-delay: -6s;"></div>
+  <div class="bg-orb w-80 h-80 md:w-[30rem] md:h-[30rem] bg-accentRose -bottom-24 left-1/4" style="animation-delay: -12s;"></div>
+
+  <div id="toastContainer" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-max max-w-[92vw]"></div>
+
+  <div class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+
+    <header class="glass-panel rounded-2xl px-4 py-3.5 sm:px-6 sm:py-4 mb-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-accentBlue via-accentPurple to-accentRose p-[1px] shadow-lg shadow-purple-500/20">
+            <div class="w-full h-full bg-[#0c0d16] rounded-xl flex items-center justify-center">
+              <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+              </svg>
+            </div>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-purple-100 to-rose-200 bg-clip-text text-transparent">
+              ArtSense Studio
+            </h1>
+            <p class="text-xs text-slate-400">Палитры, свет/тень и разбор скетчей</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-purple-300 sm:hidden">
+          Offline Ready
+        </span>
+      </div>
+
+      <nav class="hidden md:flex items-center bg-[#08080e]/75 p-1.5 rounded-xl border border-white/10">
+        <button type="button" id="tabBtnDesktop-color" class="tab-btn-desktop flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-gradient-to-r from-accentBlue via-accentPurple to-accentRose text-white shadow-lg shadow-purple-500/25">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          Цветовая студия
+        </button>
+        <button type="button" id="tabBtnDesktop-sketch" class="tab-btn-desktop flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-white">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+          Критик скетчей
+        </button>
+      </nav>
+
+      <div class="hidden lg:flex items-center gap-2 text-xs text-slate-400 bg-white/5 px-3 py-1.5 rounded-xl border border-white/10">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Поддержка <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-slate-200 font-mono">Ctrl+V</kbd> в любой вкладке
+      </div>
+    </header>
+
+    <main id="view-color" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <div class="lg:col-span-7 space-y-5">
+
+          <section class="glass-panel rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-accentBlue"></span>
+                  Пипетка со скрина / референса
+                </h2>
+                <p class="text-xs text-slate-400">Загрузи арт, перетащи файл или нажми Ctrl+V — води пальцем/мышью для выбора цвета</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="refUploadInput" class="cursor-pointer px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/15 text-white transition flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-accentBlue" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                  </svg>
+                  Загрузить скрин
+                </label>
+                <input type="file" id="refUploadInput" accept="image/*" class="hidden" />
+              </div>
+            </div>
+
+            <div id="refDropZone" class="relative w-full min-h-[230px] sm:min-h-[280px] rounded-xl bg-[#08080e]/85 border-2 border-dashed border-white/15 hover:border-accentPurple/50 transition flex flex-col items-center justify-center overflow-hidden select-none touch-none">
+              <div id="refPlaceholder" class="text-center p-6 pointer-events-none">
+                <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accentBlue/20 to-accentPurple/20 border border-white/10 flex items-center justify-center text-accentPurple">
+                  <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <p class="text-sm font-semibold text-slate-200">Вкинь скрин сюда, перетащи или вставь (Ctrl+V)</p>
+                <p class="text-xs text-slate-400 mt-1">Поддерживаются PNG, JPG, WEBP. Можно также протестировать демо-референс.</p>
+                <button type="button" id="loadDemoRefBtn" class="pointer-events-auto mt-3.5 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-accentPurple/20 hover:bg-accentPurple/30 text-purple-200 border border-purple-500/30 transition">
+                  Загрузить демо-референс
+                </button>
+              </div>
+
+              <canvas id="refCanvas" class="hidden max-w-full max-h-[340px] object-contain cursor-crosshair"></canvas>
+
+              <div id="loupeOverlay" class="hidden pointer-events-none fixed z-50 w-24 h-24 rounded-full border-4 border-white shadow-2xl overflow-hidden bg-[#08080e]" style="transform: translate(-50%, -125%);">
+                <canvas id="loupeCanvas" width="96" height="96" class="w-full h-full"></canvas>
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <div class="w-3 h-3 border border-white/90 shadow-sm"></div>
+                </div>
+                <div id="loupeHexBadge" class="absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-black/85 text-[10px] font-mono text-white">
+                  #FFFFFF
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-300">Доминирующие цвета со скрина (клик — выбрать основным):</span>
+                <span class="text-[11px] text-slate-400">Авто-анализ</span>
+              </div>
+              <div id="extractedColorsGrid" class="grid grid-cols-5 gap-2 sm:gap-3"></div>
+            </div>
+          </section>
+
+          <section class="glass-panel rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-accentPurple"></span>
+                Цветовой круг и точная настройка
+              </h2>
+              <button type="button" id="addToPaletteBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-accentBlue to-accentPurple hover:opacity-95 text-white shadow-md shadow-purple-500/20 transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                В мою палитру
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+              <div class="sm:col-span-5 flex flex-col items-center justify-center">
+                <div class="relative w-52 h-52 sm:w-56 sm:h-56 touch-none select-none">
+                  <canvas id="colorWheelCanvas" width="240" height="240" class="w-full h-full rounded-full cursor-crosshair shadow-xl shadow-black/50"></canvas>
+                  <div id="wheelCursor" class="pointer-events-none absolute w-5 h-5 rounded-full border-[3px] border-white shadow-[0_0_8px_rgba(0,0,0,0.9)] -translate-x-1/2 -translate-y-1/2" style="top: 50%; left: 50%;"></div>
+                </div>
+                <span class="text-[11px] text-slate-400 mt-2">Оттенок (H) по кругу • Насыщенность (S) от центра</span>
+              </div>
+
+              <div class="sm:col-span-7 space-y-4">
+                <div class="glass-card rounded-xl p-3 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <button type="button" id="activeColorSwatch" title="Нажми, чтобы скопировать HEX" class="w-14 h-14 rounded-xl shadow-inner border border-white/20 shrink-0 transition-transform active:scale-95" style="background-color: #8b5cf6;"></button>
+                    <div>
+                      <span class="text-[11px] uppercase tracking-wider text-slate-400 block">Базовый цвет</span>
+                      <div class="flex items-center gap-1.5 mt-0.5">
+                        <input type="text" id="hexInputField" maxlength="7" value="#8B5CF6" class="w-28 bg-[#08080e]/85 border border-white/15 focus:border-accentPurple rounded-lg px-2.5 py-1 text-sm font-mono font-bold text-white uppercase outline-none" />
+                        <button type="button" id="copyActiveHexBtn" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition" title="Скопировать HEX">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                          </svg>
+                        </button>
+                      </div>
+                      <span id="rgbReadout" class="text-[11px] font-mono text-slate-400 mt-1 block">RGB(139, 92, 246)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300 font-medium">Оттенок (Hue)</span>
+                    <span id="hueValLabel" class="font-mono text-slate-300">258°</span>
+                  </div>
+                  <input type="range" id="hueSlider" min="0" max="360" value="258" style="background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);" />
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300 font-medium">Насыщенность (Saturation)</span>
+                    <span id="satValLabel" class="font-mono text-slate-300">90%</span>
+                  </div>
+                  <input type="range" id="satSlider" min="0" max="100" value="90" />
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300 font-medium">Яркость (Lightness)</span>
+                    <span id="lightValLabel" class="font-mono text-slate-300">66%</span>
+                  </div>
+                  <input type="range" id="lightSlider" min="5" max="95" value="66" />
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="lg:col-span-5 space-y-5">
+
+          <section class="glass-panel rounded-2xl p-4 sm:p-5 border-purple-500/20">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-accentRose"></span>
+                  Свет и Тень (Hue Shifting)
+                </h2>
+                <p class="text-xs text-slate-400">Живой объем без «грязи»: сдвиг тени в холодный, а света — в теплый спектр</p>
+              </div>
+              <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/25 shrink-0">
+                Для покраса
+              </span>
+            </div>
+
+            <div id="hueShiftContainer" class="grid grid-cols-5 gap-2 mt-3"></div>
+          </section>
+
+          <section class="glass-panel rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3.5">
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                Цветовые гармонии
+              </h2>
+              <span class="text-[11px] text-slate-400">Клик — копировать HEX</span>
+            </div>
+
+            <div id="harmoniesContainer" class="space-y-3.5"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="glass-panel rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm sm:text-base font-bold text-white">Моя рабочая палитра</h3>
+            <span id="savedCountBadge" class="text-xs font-mono px-2 py-0.5 rounded-full bg-white/10 text-slate-300">0</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="copyAllSavedBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/15 text-slate-200 transition">
+              Скопировать все HEX
+            </button>
+            <button type="button" id="clearSavedBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/20 transition">
+              Очистить
+            </button>
+          </div>
+        </div>
+        <div id="savedPaletteList" class="flex flex-wrap gap-2.5 min-h-[52px] items-center"></div>
+      </section>
+    </main>
+
+    <main id="view-sketch" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <div class="lg:col-span-6 space-y-5">
+          <section class="glass-panel rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-accentRose"></span>
+                  Холст скетча
+                </h2>
+                <p class="text-xs text-slate-400">Загрузи набросок (файл, drag-and-drop или Ctrl+V)</p>
+              </div>
+              <label for="sketchUploadInput" class="cursor-pointer px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-accentPurple to-accentRose hover:opacity-95 text-white shadow-md shadow-rose-500/20 transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                Выбрать скетч
+              </label>
+              <input type="file" id="sketchUploadInput" accept="image/*" class="hidden" />
+            </div>
+
+            <div id="sketchDropZone" class="relative w-full min-h-[290px] sm:min-h-[350px] rounded-xl bg-[#08080e]/85 border-2 border-dashed border-white/15 hover:border-accentRose/50 transition flex flex-col items-center justify-center overflow-hidden p-3">
+
+              <div id="sketchPlaceholder" class="text-center p-6">
+                <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-accentPurple/20 to-accentRose/20 border border-white/10 flex items-center justify-center text-accentRose">
+                  <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                  </svg>
+                </div>
+                <p class="text-sm font-semibold text-slate-200">Закинь сюда свой скетч или вставь из буфера (Ctrl+V)</p>
+                <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Подходит любой этап: грубый набросок, построение болванки, чистый лайн или черновой покрас.</p>
+              </div>
+
+              <div id="sketchMediaWrapper" class="hidden relative inline-flex items-center justify-center max-w-full max-h-[380px]">
+                <img id="sketchPreviewImg" alt="Предпросмотр скетча" class="max-w-full max-h-[380px] rounded-lg object-contain transition-all duration-300 shadow-2xl block" />
+                <div id="sketchGridOverlay" class="hidden proportion-grid-overlay absolute inset-0 rounded-lg pointer-events-none"></div>
+              </div>
+
+              <div id="sketchToolsBar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center gap-1.5 bg-[#08080e]/90 backdrop-blur-md px-3 py-2 rounded-xl border border-white/15 shadow-xl z-10 w-max max-w-[96%]">
+                <button type="button" id="btnFlipHorizontal" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-accentBlue" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                  </svg>
+                  Отзеркалить
+                </button>
+                <button type="button" id="btnGrayscale" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-purple-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                  </svg>
+                  Ч/Б тон
+                </button>
+                <button type="button" id="btnProportionGrid" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-accentRose" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16M9 4v16M15 4v16" />
+                  </svg>
+                  Сетка осей
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-5 space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-2">Стиль рисунка (чтобы учитывать условности пропорций):</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="styleSelectorGrid">
+                  <button type="button" data-style="Аниме / Манга" class="style-chip px-3 py-2.5 rounded-xl text-xs font-semibold border text-center transition bg-accentPurple/25 border-accentPurple text-white">
+                    Аниме / Манга
+                  </button>
+                  <button type="button" data-style="Семи-реализм" class="style-chip px-3 py-2.5 rounded-xl text-xs font-semibold border text-center transition bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    Семи-реализм
+                  </button>
+                  <button type="button" data-style="Академический / Реализм" class="style-chip px-3 py-2.5 rounded-xl text-xs font-semibold border text-center transition bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    Академ / Реализм
+                  </button>
+                  <button type="button" data-style="Чиби / Стилизация" class="style-chip px-3 py-2.5 rounded-xl text-xs font-semibold border text-center transition bg-white/5 border-white/10 text-slate-300 hover:bg-white/10">
+                    Чиби / Стилизация
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-2">На что обратить особое внимание:</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label class="glass-card rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" value="Анатомия и пропорции" checked class="focus-checkbox w-4 h-4 accent-purple-500 rounded cursor-pointer" />
+                    <span class="text-xs font-medium text-slate-200">Анатомия и пропорции</span>
+                  </label>
+                  <label class="glass-card rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" value="Перспектива и ракурс" checked class="focus-checkbox w-4 h-4 accent-purple-500 rounded cursor-pointer" />
+                    <span class="text-xs font-medium text-slate-200">Перспектива и ракурс</span>
+                  </label>
+                  <label class="glass-card rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" value="Поза и динамика (линия действия)" checked class="focus-checkbox w-4 h-4 accent-purple-500 rounded cursor-pointer" />
+                    <span class="text-xs font-medium text-slate-200">Поза и силуэт</span>
+                  </label>
+                  <label class="glass-card rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" value="Симметрия лица и посадка глаз" checked class="focus-checkbox w-4 h-4 accent-purple-500 rounded cursor-pointer" />
+                    <span class="text-xs font-medium text-slate-200">Симметрия лица</span>
+                  </label>
+                </div>
+              </div>
+
+              <button type="button" id="analyzeSketchBtn" class="w-full py-3.5 px-6 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-accentBlue via-accentPurple to-accentRose hover:opacity-95 active:scale-[0.99] transition shadow-xl shadow-purple-500/25 flex items-center justify-center gap-2.5">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                Проанализировать скетч
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <div class="lg:col-span-6">
+          <section class="glass-panel rounded-2xl p-4 sm:p-6 h-full flex flex-col">
+            <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-white/10">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-accentBlue"></span>
+                  Вердикт Арт-директора
+                </h2>
+                <p class="text-xs text-slate-400">Офлайн-анализ пикселей, баланса масс и советы для «Пластики»</p>
+              </div>
+              <span id="analysisStyleTag" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-purple-300">
+                Аниме / Манга
+              </span>
+            </div>
+
+            <div id="aiStateEmpty" class="flex-1 flex flex-col items-center justify-center text-center py-12 px-4">
+              <div class="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-slate-400">
+                <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </div>
+              <h3 class="text-base font-bold text-slate-200">Свежий взгляд на твой рисунок</h3>
+              <p class="text-xs sm:text-sm text-slate-400 mt-2 max-w-md leading-relaxed">
+                Загрузи скетч слева и нажми «Проанализировать скетч». Движок оценит баланс центра масс, плотность штриха, симметрию и подскажет, что подтянуть «Пластикой» до начала лайна.
+              </p>
+            </div>
+
+            <div id="aiStateLoading" class="hidden flex-1 flex flex-col items-center justify-center text-center py-12 px-4">
+              <div class="relative w-20 h-20 flex items-center justify-center mb-5">
+                <div class="absolute inset-0 rounded-full bg-gradient-to-tr from-accentBlue via-accentPurple to-accentRose opacity-30 blur-md ai-pulse"></div>
+                <div class="w-16 h-16 rounded-full border-4 border-white/10 border-t-accentRose border-r-accentPurple animate-spin"></div>
+              </div>
+              <h3 class="text-base font-bold text-white">Сканирую штрих, баланс и пропорции...</h3>
+              <p class="text-xs text-slate-400 mt-1.5 max-w-xs">Анализирую карту яркости, центр тяжести и чек-лист для стиля «<span id="loadingStyleLabel">Аниме / Манга</span>».</p>
+            </div>
+
+            <div id="aiStateResult" class="hidden flex-1 space-y-4 pt-4 overflow-y-auto">
+              <div id="resMetricsBar" class="grid grid-cols-3 gap-2"></div>
+
+              <div class="rounded-xl p-3.5 bg-gradient-to-r from-accentBlue/15 via-accentPurple/15 to-accentRose/15 border border-purple-500/25">
+                <p id="resSummary" class="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium"></p>
+              </div>
+
+              <div class="glass-card rounded-xl p-4 border-l-4 border-l-emerald-400">
+                <h4 class="text-xs sm:text-sm font-bold text-emerald-300 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                  <span>✨</span> Сильные стороны скетча
+                </h4>
+                <ul id="resStrengths" class="space-y-2 text-xs sm:text-sm text-slate-200"></ul>
+              </div>
+
+              <div class="glass-card rounded-xl p-4 border-l-4 border-l-accentRose">
+                <h4 class="text-xs sm:text-sm font-bold text-rose-300 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                  <span>🔍</span> На что обратить внимание (Анатомия и пропорции)
+                </h4>
+                <ul id="resIssues" class="space-y-2.5 text-xs sm:text-sm text-slate-200"></ul>
+              </div>
+
+              <div class="glass-card rounded-xl p-4 border-l-4 border-l-accentBlue">
+                <h4 class="text-xs sm:text-sm font-bold text-blue-300 uppercase tracking-wider mb-2.5 flex items-center gap-2">
+                  <span>🪄</span> Что поправить перед лайном (Советы для «Пластики»)
+                </h4>
+                <ul id="resFixes" class="space-y-2 text-xs sm:text-sm text-slate-200"></ul>
+              </div>
+            </div>
+
+          </section>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel border-t border-white/10 px-3 py-2 flex items-center justify-around gap-2">
+    <button type="button" id="tabBtnMobile-color" class="flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all bg-gradient-to-r from-accentBlue via-accentPurple to-accentRose text-white shadow-lg">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+      </svg>
+      Цветовая студия
+    </button>
+    <button type="button" id="tabBtnMobile-sketch" class="flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all text-slate-400 hover:text-white">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+      </svg>
+      Критик скетчей
+    </button>
+  </nav>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const state = {
+        activeTab: 'color',
+        h: 258,
+        s: 90,
+        l: 66,
+        hex: '#8B5CF6',
+        extractedColors: ['#3B82F6', '#8B5CF6', '#EC4899', '#F43F5E', '#10B981'],
+        savedPalette: loadSavedPaletteFromStorage(),
+        hasRefImage: false,
+        sketchDataUrl: null,
+        sketchFlipped: false,
+        sketchGrayscale: false,
+        sketchGrid: false,
+        selectedStyle: 'Аниме / Манга'
+      };
+
+      const sketchMetrics = {
+        width: 0,
+        height: 0,
+        aspectRatio: 1,
+        symmetryScore: 0,
+        darkDensity: 0,
+        contrastScore: 0,
+        centerOfMassX: 0.5,
+        centerOfMassY: 0.5
+      };
+
+      function loadSavedPaletteFromStorage() {
+        try {
+          const raw = localStorage.getItem('artsense_saved_palette');
+          const parsed = raw ? JSON.parse(raw) : null;
+          return Array.isArray(parsed) && parsed.length > 0
+            ? parsed
+            : ['#3B82F6', '#8B5CF6', '#F43F5E'];
+        } catch (err) {
+          return ['#3B82F6', '#8B5CF6', '#F43F5E'];
+        }
+      }
+
+      function persistSavedPalette() {
+        try {
+          localStorage.setItem('artsense_saved_palette', JSON.stringify(state.savedPalette));
+        } catch (err) {}
+      }
+
+      function showToast(message) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = 'px-4 py-2 rounded-xl bg-[#111322]/95 border border-purple-500/40 text-xs sm:text-sm font-semibold text-white shadow-2xl backdrop-blur-md transition-all duration-300 opacity-0 -translate-y-2';
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', '-translate-y-2');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2200);
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg || `Скопировано: ${text}`);
+        } catch (err) {
+          showToast(`Код: ${text}`);
+        }
+        document.body.removeChild(textarea);
+      }
+
+      function copyHex(hex) {
+        const normalized = hex.toUpperCase();
+        copyTextToClipboard(normalized, `Скопирован цвет ${normalized}`);
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        const colorView = document.getElementById('view-color');
+        const sketchView = document.getElementById('view-sketch');
+
+        const dColor = document.getElementById('tabBtnDesktop-color');
+        const dSketch = document.getElementById('tabBtnDesktop-sketch');
+        const mColor = document.getElementById('tabBtnMobile-color');
+        const mSketch = document.getElementById('tabBtnMobile-sketch');
+
+        const activeDesktopCls = 'tab-btn-desktop flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-gradient-to-r from-accentBlue via-accentPurple to-accentRose text-white shadow-lg shadow-purple-500/25';
+        const inactiveDesktopCls = 'tab-btn-desktop flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-white';
+
+        const activeMobileCls = 'flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all bg-gradient-to-r from-accentBlue via-accentPurple to-accentRose text-white shadow-lg';
+        const inactiveMobileCls = 'flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 text-xs font-bold transition-all text-slate-400 hover:text-white';
+
+        if (tabName === 'color') {
+          colorView.classList.remove('hidden');
+          sketchView.classList.add('hidden');
+          dColor.className = activeDesktopCls;
+          dSketch.className = inactiveDesktopCls;
+          mColor.className = activeMobileCls;
+          mSketch.className = inactiveMobileCls;
+        } else {
+          colorView.classList.add('hidden');
+          sketchView.classList.remove('hidden');
+          dColor.className = inactiveDesktopCls;
+          dSketch.className = activeDesktopCls;
+          mColor.className = inactiveMobileCls;
+          mSketch.className = activeMobileCls;
+        }
+      }
+
+      document.getElementById('tabBtnDesktop-color').addEventListener('click', () => switchTab('color'));
+      document.getElementById('tabBtnDesktop-sketch').addEventListener('click', () => switchTab('sketch'));
+      document.getElementById('tabBtnMobile-color').addEventListener('click', () => switchTab('color'));
+      document.getElementById('tabBtnMobile-sketch').addEventListener('click', () => switchTab('sketch'));
+
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      function normalizeHue(h) {
+        return ((Math.round(h) % 360) + 360) % 360;
+      }
+
+      function hslToRgb(h, s, l) {
+        h = normalizeHue(h) / 360;
+        s = clamp(s, 0, 100) / 100;
+        l = clamp(l, 0, 100) / 100;
+
+        let r, g, b;
+        if (s === 0) {
+          r = g = b = l;
+        } else {
+          const hue2rgb = (p, q, t) => {
+            if (t < 0) t += 1;
+            if (t > 1) t -= 1;
+            if (t < 1 / 6) return p + (q - p) * 6 * t;
+            if (t < 1 / 2) return q;
+            if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+            return p;
+          };
+          const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+          const p = 2 * l - q;
+          r = hue2rgb(p, q, h + 1 / 3);
+          g = hue2rgb(p, q, h);
+          b = hue2rgb(p, q, h - 1 / 3);
+        }
+        return {
+          r: Math.round(r * 255),
+          g: Math.round(g * 255),
+          b: Math.round(b * 255)
+        };
+      }
+
+      function rgbToHex(r, g, b) {
+        const toHex = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+      }
+
+      function hslToHex(h, s, l) {
+        const { r, g, b } = hslToRgb(h, s, l);
+        return rgbToHex(r, g, b);
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      function rgbToHsl(r, g, b) {
+        r /= 255;
+        g /= 255;
+        b /= 255;
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        let h = 0;
+        let s = 0;
+        const l = (max + min) / 2;
+
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          switch (max) {
+            case r:
+              h = (g - b) / d + (g < b ? 6 : 0);
+              break;
+            case g:
+              h = (b - r) / d + 2;
+              break;
+            case b:
+              h = (r - g) / d + 4;
+              break;
+          }
+          h /= 6;
+        }
+        return {
+          h: Math.round(h * 360),
+          s: Math.round(s * 100),
+          l: Math.round(l * 100)
+        };
+      }
+
+      function setBaseColorFromHSL(h, s, l) {
+        state.h = normalizeHue(h);
+        state.s = clamp(Math.round(s), 0, 100);
+        state.l = clamp(Math.round(l), 5, 95);
+        state.hex = hslToHex(state.h, state.s, state.l);
+        syncColorStudioUI();
+      }
+
+      function setBaseColorFromHex(hex) {
+        if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return;
+        const { r, g, b } = hexToRgb(hex);
+        const { h, s, l } = rgbToHsl(r, g, b);
+        state.h = h;
+        state.s = s;
+        state.l = clamp(l, 5, 95);
+        state.hex = hex.toUpperCase();
+        syncColorStudioUI();
+      }
+
+      function drawColorWheel() {
+        const canvas = document.getElementById('colorWheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const size = canvas.width;
+        const radius = size / 2;
+        const imageData = ctx.createImageData(size, size);
+        const data = imageData.data;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const dx = x - radius;
+            const dy = y - radius;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const idx = (y * size + x) * 4;
+
+            if (dist <= radius) {
+              let angle = Math.atan2(dy, dx) * (180 / Math.PI);
+              if (angle < 0) angle += 360;
+              const sat = (dist / radius) * 100;
+              const { r, g, b } = hslToRgb(angle, sat, 52);
+              data[idx] = r;
+              data[idx + 1] = g;
+              data[idx + 2] = b;
+              data[idx + 3] = 255;
+            } else {
+              data[idx + 3] = 0;
+            }
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+      }
+
+      function updateWheelCursorPosition() {
+        const cursor = document.getElementById('wheelCursor');
+        const rad = (state.h * Math.PI) / 180;
+        const normDist = (state.s / 100) * 50;
+        const leftPct = 50 + Math.cos(rad) * normDist;
+        const topPct = 50 + Math.sin(rad) * normDist;
+        cursor.style.left = `${leftPct}%`;
+        cursor.style.top = `${topPct}%`;
+        cursor.style.backgroundColor = state.hex;
+      }
+
+      function setupColorWheelInteraction() {
+        const canvas = document.getElementById('colorWheelCanvas');
+        let dragging = false;
+
+        const pickFromEvent = (clientX, clientY) => {
+          const rect = canvas.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const dx = clientX - cx;
+          const dy = clientY - cy;
+          const maxR = rect.width / 2;
+          const dist = Math.min(Math.sqrt(dx * dx + dy * dy), maxR);
+
+          let angle = Math.atan2(dy, dx) * (180 / Math.PI);
+          if (angle < 0) angle += 360;
+          const sat = Math.round((dist / maxR) * 100);
+          setBaseColorFromHSL(angle, sat, state.l);
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          canvas.setPointerCapture(e.pointerId);
+          pickFromEvent(e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          pickFromEvent(e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+          dragging = false;
+          if (canvas.hasPointerCapture(e.pointerId)) {
+            canvas.releasePointerCapture(e.pointerId);
+          }
+        });
+      }
+
+      function renderHueShiftSwatches() {
+        const container = document.getElementById('hueShiftContainer');
+        const { h, s, l } = state;
+
+        const shiftToward = (currentH, targetH, factor) => {
+          let diff = targetH - currentH;
+          if (diff > 180) diff -= 360;
+          if (diff < -180) diff += 360;
+          return normalizeHue(currentH + diff * factor);
+        };
+
+        const steps = [
+          {
+            label: 'Глуб. тень',
+            hex: hslToHex(shiftToward(h, 245, 0.28), clamp(s + 12, 10, 100), clamp(l - 32, 8, 90))
+          },
+          {
+            label: 'Тень',
+            hex: hslToHex(shiftToward(h, 245, 0.14), clamp(s + 6, 10, 100), clamp(l - 16, 12, 92))
+          },
+          {
+            label: 'База',
+            hex: state.hex
+          },
+          {
+            label: 'Полусвет',
+            hex: hslToHex(shiftToward(h, 52, 0.14), clamp(s - 5, 5, 100), clamp(l + 14, 15, 95))
+          },
+          {
+            label: 'Блик',
+            hex: hslToHex(shiftToward(h, 52, 0.26), clamp(s - 14, 5, 100), clamp(l + 26, 20, 97))
+          }
+        ];
+
+        container.innerHTML = steps.map(step => `
+          <button type="button" data-copy-hex="${step.hex}" class="group flex flex-col items-center glass-card rounded-xl p-1.5 text-center transition active:scale-95">
+            <div class="w-full h-11 rounded-lg border border-white/15 shadow-inner mb-1.5" style="background-color: ${step.hex};"></div>
+            <span class="text-[10px] font-semibold text-slate-300 leading-tight">${step.label}</span>
+            <span class="text-[10px] font-mono text-slate-400 group-hover:text-white mt-0.5">${step.hex}</span>
+          </button>
+        `).join('');
+      }
+
+      function renderHarmonies() {
+        const container = document.getElementById('harmoniesContainer');
+        const { h, s, l } = state;
+
+        const harmonies = [
+          {
+            name: 'Комплементарная (Контраст)',
+            desc: 'Противоположный цвет — идеально для главных акцентов и глаз',
+            colors: [
+              state.hex,
+              hslToHex(h + 180, s, l),
+              hslToHex(h + 180, clamp(s - 15, 10, 100), clamp(l + 15, 15, 90))
+            ]
+          },
+          {
+            name: 'Аналоговая (Параллельная)',
+            desc: 'Соседние оттенки — мягкие градиенты кожи, волос и атмосферы',
+            colors: [
+              hslToHex(h - 30, s, l),
+              state.hex,
+              hslToHex(h + 30, s, l)
+            ]
+          },
+          {
+            name: 'Триада (Баланс 3 цветов)',
+            desc: 'Равноудаленные оттенки — классика для дизайна персонажей',
+            colors: [
+              state.hex,
+              hslToHex(h + 120, s, l),
+              hslToHex(h + 240, s, l)
+            ]
+          },
+          {
+            name: 'Сплит-комплементарная',
+            desc: 'Мягкий контраст без излишней резкости для фона и одежды',
+            colors: [
+              state.hex,
+              hslToHex(h + 150, s, l),
+              hslToHex(h + 210, s, l)
+            ]
+          }
+        ];
+
+        container.innerHTML = harmonies.map(group => `
+          <div class="glass-card rounded-xl p-3">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-bold text-slate-100">${group.name}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mb-2.5">${group.desc}</p>
+            <div class="grid grid-cols-3 gap-2">
+              ${group.colors.map(hex => `
+                <button type="button" data-copy-hex="${hex}" class="group flex items-center gap-2 bg-[#08080e]/75 hover:bg-white/10 border border-white/10 rounded-lg p-1.5 transition active:scale-95">
+                  <span class="w-6 h-6 rounded-md border border-white/20 shrink-0" style="background-color: ${hex};"></span>
+                  <span class="text-[11px] font-mono text-slate-200 group-hover:text-white truncate">${hex}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function syncColorStudioUI() {
+        const { h, s, l, hex } = state;
+        const { r, g, b } = hslToRgb(h, s, l);
+
+        document.getElementById('activeColorSwatch').style.backgroundColor = hex;
+        document.getElementById('hexInputField').value = hex;
+        document.getElementById('rgbReadout').textContent = `RGB(${r}, ${g}, ${b})`;
+
+        document.getElementById('hueSlider').value = h;
+        document.getElementById('satSlider').value = s;
+        document.getElementById('lightSlider').value = l;
+
+        document.getElementById('hueValLabel').textContent = `${h}°`;
+        document.getElementById('satValLabel').textContent = `${s}%`;
+        document.getElementById('lightValLabel').textContent = `${l}%`;
+
+        document.getElementById('satSlider').style.background = `linear-gradient(to right, ${hslToHex(h, 0, l)}, ${hslToHex(h, 100, l)})`;
+        document.getElementById('lightSlider').style.background = `linear-gradient(to right, #0a0a0f, ${hslToHex(h, s, 50)}, #ffffff)`;
+
+        updateWheelCursorPosition();
+        renderHueShiftSwatches();
+        renderHarmonies();
+      }
+
+      function renderExtractedSwatches() {
+        const grid = document.getElementById('extractedColorsGrid');
+        grid.innerHTML = state.extractedColors.map(hex => `
+          <button type="button" data-select-extracted="${hex}" class="group glass-card rounded-xl p-1.5 flex flex-col items-center transition active:scale-95">
+            <div class="w-full h-9 rounded-lg border border-white/15 mb-1" style="background-color: ${hex};"></div>
+            <span class="text-[10px] font-mono text-slate-300 group-hover:text-white">${hex}</span>
+          </button>
+        `).join('');
+      }
+
+      function extractDominantColors(canvas) {
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width;
+        const h = canvas.height;
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const buckets = new Map();
+
+        const step = Math.max(1, Math.floor((w * h) / 4000));
+        for (let i = 0; i < data.length; i += 4 * step) {
+          const a = data[i + 3];
+          if (a < 128) continue;
+          const r = Math.min(255, Math.round(data[i] / 24) * 24);
+          const g = Math.min(255, Math.round(data[i + 1] / 24) * 24);
+          const b = Math.min(255, Math.round(data[i + 2] / 24) * 24);
+          const key = `${r},${g},${b}`;
+          buckets.set(key, (buckets.get(key) || 0) + 1);
+        }
+
+        const sorted = Array.from(buckets.entries())
+          .sort((a, b) => b[1] - a[1])
+          .map(([key]) => {
+            const [r, g, b] = key.split(',').map(Number);
+            return rgbToHex(r, g, b);
+          });
+
+        const unique = [];
+        for (const hex of sorted) {
+          if (!unique.includes(hex)) unique.push(hex);
+          if (unique.length >= 5) break;
+        }
+        while (unique.length < 5) {
+          unique.push('#8B5CF6');
+        }
+
+        state.extractedColors = unique;
+        renderExtractedSwatches();
+      }
+
+      function loadImageToReferenceCanvas(dataUrl) {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('refCanvas');
+          const ctx = canvas.getContext('2d');
+          const maxW = 720;
+          const maxH = 440;
+          let w = img.width;
+          let h = img.height;
+
+          if (w > maxW || h > maxH) {
+            const ratio = Math.min(maxW / w, maxH / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+
+          canvas.width = w;
+          canvas.height = h;
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          document.getElementById('refPlaceholder').classList.add('hidden');
+          canvas.classList.remove('hidden');
+          state.hasRefImage = true;
+
+          extractDominantColors(canvas);
+          showToast('Референс загружен! Води по картинке для пипетки');
+        };
+        img.src = dataUrl;
+      }
+
+      function loadDemoReference() {
+        const temp = document.createElement('canvas');
+        temp.width = 640;
+        temp.height = 360;
+        const ctx = temp.getContext('2d');
+
+        const bg = ctx.createLinearGradient(0, 0, 640, 360);
+        bg.addColorStop(0, '#1e1b4b');
+        bg.addColorStop(0.45, '#7e22ce');
+        bg.addColorStop(0.75, '#f43f5e');
+        bg.addColorStop(1, '#fb923c');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 640, 360);
+
+        const spheres = [
+          { x: 160, y: 180, r: 75, c1: '#38bdf8', c2: '#1d4ed8' },
+          { x: 330, y: 150, r: 90, c1: '#fde047', c2: '#e11d48' },
+          { x: 495, y: 210, r: 65, c1: '#34d399', c2: '#0f766e' }
+        ];
+        spheres.forEach(sp => {
+          const g = ctx.createRadialGradient(sp.x - sp.r * 0.3, sp.y - sp.r * 0.3, 8, sp.x, sp.y, sp.r);
+          g.addColorStop(0, sp.c1);
+          g.addColorStop(1, sp.c2);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        loadImageToReferenceCanvas(temp.toDataURL('image/png'));
+      }
+
+      function setupReferenceEyedropper() {
+        const canvas = document.getElementById('refCanvas');
+        const loupe = document.getElementById('loupeOverlay');
+        const loupeCanvas = document.getElementById('loupeCanvas');
+        const loupeCtx = loupeCanvas.getContext('2d');
+        const loupeBadge = document.getElementById('loupeHexBadge');
+        let activePointer = false;
+
+        const inspectPoint = (clientX, clientY, commitColor) => {
+          if (!state.hasRefImage) return;
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) return;
+
+          const scaleX = canvas.width / rect.width;
+          const scaleY = canvas.height / rect.height;
+          const x = clamp(Math.floor((clientX - rect.left) * scaleX), 0, canvas.width - 1);
+          const y = clamp(Math.floor((clientY - rect.top) * scaleY), 0, canvas.height - 1);
+
+          const ctx = canvas.getContext('2d');
+          const pixel = ctx.getImageData(x, y, 1, 1).data;
+          const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+
+          loupe.classList.remove('hidden');
+          loupe.style.left = `${clientX}px`;
+          loupe.style.top = `${clientY}px`;
+          loupeBadge.textContent = hex;
+
+          loupeCtx.imageSmoothingEnabled = false;
+          loupeCtx.fillStyle = '#08080e';
+          loupeCtx.fillRect(0, 0, 96, 96);
+          loupeCtx.drawImage(canvas, x - 8, y - 8, 16, 16, 0, 0, 96, 96);
+
+          if (commitColor) {
+            setBaseColorFromHex(hex);
+          }
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+          activePointer = true;
+          canvas.setPointerCapture(e.pointerId);
+          inspectPoint(e.clientX, e.clientY, true);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          inspectPoint(e.clientX, e.clientY, activePointer);
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+          if (activePointer) {
+            inspectPoint(e.clientX, e.clientY, true);
+            showToast(`Выбран цвет ${state.hex}`);
+          }
+          activePointer = false;
+          loupe.classList.add('hidden');
+          if (canvas.hasPointerCapture(e.pointerId)) {
+            canvas.releasePointerCapture(e.pointerId);
+          }
+        });
+
+        canvas.addEventListener('pointerleave', () => {
+          if (!activePointer) {
+            loupe.classList.add('hidden');
+          }
+        });
+      }
+
+      function renderSavedPalette() {
+        const list = document.getElementById('savedPaletteList');
+        const badge = document.getElementById('savedCountBadge');
+        badge.textContent = state.savedPalette.length;
+
+        if (state.savedPalette.length === 0) {
+          list.innerHTML = '<span class="text-xs text-slate-400">Палитра пока пуста — нажми «В мою палитру», чтобы сохранить оттенки.</span>';
+          return;
+        }
+
+        list.innerHTML = state.savedPalette.map((hex, idx) => `
+          <div class="flex items-center gap-1.5 bg-[#08080e]/80 border border-white/15 rounded-xl pl-1.5 pr-2 py-1.5">
+            <button type="button" data-select-saved="${hex}" class="flex items-center gap-2 text-left">
+              <span class="w-6 h-6 rounded-lg border border-white/20" style="background-color: ${hex};"></span>
+              <span class="text-xs font-mono font-semibold text-slate-200 hover:text-white">${hex}</span>
+            </button>
+            <button type="button" data-remove-saved="${idx}" title="Удалить" class="ml-1 text-slate-500 hover:text-rose-400 text-xs px-1">
+              ✕
+            </button>
+          </div>
+        `).join('');
+      }
+
+      function addCurrentToSavedPalette() {
+        if (!state.savedPalette.includes(state.hex)) {
+          state.savedPalette.push(state.hex);
+          persistSavedPalette();
+          renderSavedPalette();
+          showToast(`Цвет ${state.hex} добавлен в палитру`);
+        } else {
+          showToast(`Цвет ${state.hex} уже есть в палитре`);
+        }
+      }
+
+      function updateSketchPreviewFilters() {
+        const img = document.getElementById('sketchPreviewImg');
+        const grid = document.getElementById('sketchGridOverlay');
+        const btnFlip = document.getElementById('btnFlipHorizontal');
+        const btnGray = document.getElementById('btnGrayscale');
+        const btnGrid = document.getElementById('btnProportionGrid');
+
+        img.style.transform = state.sketchFlipped ? 'scaleX(-1)' : 'scaleX(1)';
+        img.style.filter = state.sketchGrayscale ? 'grayscale(100%) contrast(115%)' : 'none';
+
+        if (state.sketchGrid) {
+          grid.classList.remove('hidden');
+        } else {
+          grid.classList.add('hidden');
+        }
+
+        btnFlip.classList.toggle('bg-accentBlue/30', state.sketchFlipped);
+        btnFlip.classList.toggle('border', state.sketchFlipped);
+        btnFlip.classList.toggle('border-accentBlue', state.sketchFlipped);
+
+        btnGray.classList.toggle('bg-accentPurple/30', state.sketchGrayscale);
+        btnGray.classList.toggle('border', state.sketchGrayscale);
+        btnGray.classList.toggle('border-accentPurple', state.sketchGrayscale);
+
+        btnGrid.classList.toggle('bg-accentRose/30', state.sketchGrid);
+        btnGrid.classList.toggle('border', state.sketchGrid);
+        btnGrid.classList.toggle('border-accentRose', state.sketchGrid);
+      }
+
+      function computeLocalSketchMetrics(sourceCanvas) {
+        const sampleW = 160;
+        const sampleH = Math.max(90, Math.round((sourceCanvas.height / sourceCanvas.width) * sampleW));
+        const smallCanvas = document.createElement('canvas');
+        smallCanvas.width = sampleW;
+        smallCanvas.height = sampleH;
+        const sCtx = smallCanvas.getContext('2d');
+        sCtx.drawImage(sourceCanvas, 0, 0, sampleW, sampleH);
+
+        const data = sCtx.getImageData(0, 0, sampleW, sampleH).data;
+        const lumGrid = new Float32Array(sampleW * sampleH);
+
+        let sumLum = 0;
+        let darkPixels = 0;
+        let massXSum = 0;
+        let massYSum = 0;
+        let totalWeight = 0;
+
+        for (let y = 0; y < sampleH; y++) {
+          for (let x = 0; x < sampleW; x++) {
+            const idx = (y * sampleW + x) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            const a = data[idx + 3] / 255;
+
+            const bgR = r * a + 245 * (1 - a);
+            const bgG = g * a + 245 * (1 - a);
+            const bgB = b * a + 245 * (1 - a);
+
+            const lum = (0.299 * bgR + 0.587 * bgG + 0.114 * bgB) / 255;
+            lumGrid[y * sampleW + x] = lum;
+            sumLum += lum;
+
+            const darkness = Math.max(0, 1 - lum);
+            if (darkness > 0.32) {
+              darkPixels++;
+            }
+            if (darkness > 0.12) {
+              massXSum += x * darkness;
+              massYSum += y * darkness;
+              totalWeight += darkness;
+            }
+          }
+        }
+
+        const pixelCount = sampleW * sampleH;
+        const meanLum = sumLum / pixelCount;
+
+        let varianceSum = 0;
+        for (let i = 0; i < pixelCount; i++) {
+          varianceSum += (lumGrid[i] - meanLum) ** 2;
+        }
+
+        let symDiffSum = 0;
+        let symPairs = 0;
+        const halfW = Math.floor(sampleW / 2);
+        for (let y = 0; y < sampleH; y++) {
+          for (let x = 0; x < halfW; x++) {
+            const leftVal = 1 - lumGrid[y * sampleW + x];
+            const rightVal = 1 - lumGrid[y * sampleW + (sampleW - 1 - x)];
+            symDiffSum += Math.abs(leftVal - rightVal);
+            symPairs++;
+          }
+        }
+
+        const avgSymDiff = symPairs ? symDiffSum / symPairs : 0;
+        sketchMetrics.symmetryScore = clamp(Math.round((1 - avgSymDiff * 3.2) * 100), 0, 100);
+        sketchMetrics.darkDensity = Math.round((darkPixels / pixelCount) * 100);
+        sketchMetrics.contrastScore = clamp(Math.round(Math.sqrt(varianceSum / pixelCount) * 240), 0, 100);
+        sketchMetrics.centerOfMassX = totalWeight > 0 ? +(massXSum / totalWeight / sampleW).toFixed(2) : 0.5;
+        sketchMetrics.centerOfMassY = totalWeight > 0 ? +(massYSum / totalWeight / sampleH).toFixed(2) : 0.5;
+      }
+
+      function handleSketchFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Пожалуйста, выбери файл изображения');
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          const img = new Image();
+          img.onload = () => {
+            sketchMetrics.width = img.width;
+            sketchMetrics.height = img.height;
+            sketchMetrics.aspectRatio = img.height ? +(img.width / img.height).toFixed(2) : 1;
+
+            const maxSide = 1280;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSide || h > maxSide) {
+              const ratio = Math.min(maxSide / w, maxSide / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = w;
+            tempCanvas.height = h;
+            const ctx = tempCanvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            computeLocalSketchMetrics(tempCanvas);
+
+            const compressedDataUrl = tempCanvas.toDataURL('image/jpeg', 0.9);
+            state.sketchDataUrl = compressedDataUrl;
+
+            const previewImg = document.getElementById('sketchPreviewImg');
+            previewImg.src = compressedDataUrl;
+
+            document.getElementById('sketchPlaceholder').classList.add('hidden');
+            document.getElementById('sketchMediaWrapper').classList.remove('hidden');
+            document.getElementById('sketchToolsBar').classList.remove('hidden');
+
+            state.sketchFlipped = false;
+            state.sketchGrayscale = false;
+            updateSketchPreviewFilters();
+
+            showToast('Скетч загружен! Готов к разбору');
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function buildLocalSketchReport(styleName, focusZones) {
+        const {
+          width,
+          height,
+          aspectRatio,
+          symmetryScore,
+          darkDensity,
+          contrastScore,
+          centerOfMassX,
+          centerOfMassY
+        } = sketchMetrics;
+
+        const horizontalShiftPct = Math.round((centerOfMassX - 0.5) * 100);
+        const verticalShiftPct = Math.round((centerOfMassY - 0.5) * 100);
+
+        const summary = `Офлайн-разбор скетча (${width}×${height} px, формат ${aspectRatio}:1) для стиля «${styleName}». Плотность штриха: ${darkDensity}%, тональный контраст: ${contrastScore}/100, симметрия масс: ${symmetryScore}%.`;
+
+        const strengths = [];
+        if (darkDensity >= 8 && darkDensity <= 45) {
+          strengths.push(`Чистая читаемость штриха (${darkDensity}% тёмных пикселей): линии не забивают форму и оставляют воздух для чистового лайна.`);
+        } else if (darkDensity < 8) {
+          strengths.push(`Лёгкий поисковый набросок (${darkDensity}% плотности): базовые оси легко корректировать до обводки.`);
+        } else {
+          strengths.push(`Плотная тональная проработка (${darkDensity}%): хорошо читаются крупные тени и силуэтные пятна.`);
+        }
+
+        if (symmetryScore >= 72) {
+          strengths.push(`Сбалансированные массы слева и справа (симметрия ${symmetryScore}%): композиция устойчиво держится в кадре.`);
+        } else {
+          strengths.push(`Выраженная асимметрия масс (симметрия ${symmetryScore}%): ракурс или поза считываются живо и без статичности «в лоб».`);
+        }
+
+        if (Math.abs(horizontalShiftPct) <= 12) {
+          strengths.push(`Центр тяжести рисунка выдержан близко к центральной вертикальной оси холста.`);
+        }
+
+        const issues = [];
+        const fixes = [];
+        const hasFocus = (label) => focusZones.includes(label);
+
+        if (hasFocus('Анатомия и пропорции')) {
+          if (styleName === 'Аниме / Манга') {
+            issues.push(`В стиле «Аниме / Манга» проверь соотношение длины предплечий и голеней: при укороченном торсе слишком длинные конечности ломают пропорции суставов.`);
+            fixes.push(`Инструментом «Пластика» (Liquify) мягкой кистью проверь положение локтей (уровень талии/нижних рёбер) и запястий (середина бедра) до начала лайна.`);
+          } else if (styleName === 'Чиби / Стилизация') {
+            issues.push(`В «Чиби / Стилизации» проследи, чтобы крупная голова не перекрывала шею и плечевой пояс полностью — иначе теряется читаемость позы.`);
+            fixes.push(`Слегка приподними или уменьши голову «Пластикой», освободив линию плеч, и укрупни кисти/стопы для баланса силуэта.`);
+          } else {
+            issues.push(`Для стиля «${styleName}» сверь высоту головы с общим ростом фигуры, наклон ключиц и положение таза относительно середины тела.`);
+            fixes.push(`Включи «Сетку осей» на холсте и «Пластикой» подтяни сместившиеся суставы к анатомическим узлам.`);
+          }
+        }
+
+        if (hasFocus('Перспектива и ракурс')) {
+          if (aspectRatio > 1.45) {
+            issues.push(`Широкоформатный холст (${aspectRatio}:1): проверь, не сплющивается ли глубина фигуры по вертикали и схождение линий в перспективу.`);
+          } else if (aspectRatio < 0.7) {
+            issues.push(`Узкий вертикальный кадр (${aspectRatio}:1): проверь, хватает ли ширины плечам и бёдрам, чтобы фигура не казалась сжатой с боков.`);
+          } else {
+            issues.push(`Сверь параллельность парных осей в ракурсе: линия глаз, бровей, плеч, грудной клетки и таза должны подчиняться единому перспективному наклону.`);
+          }
+          fixes.push(`Нажми «Отзеркалить» на панели холста и «Пластикой» выровняй заваливающиеся в перспективу края корпуса или черепа.`);
+        }
+
+        if (hasFocus('Поза и динамика (линия действия)')) {
+          if (Math.abs(horizontalShiftPct) > 14 || Math.abs(verticalShiftPct) > 16) {
+            const hDir = horizontalShiftPct > 0 ? 'вправо' : 'влево';
+            const vDir = verticalShiftPct > 0 ? 'вниз' : 'вверх';
+            issues.push(`Центр масс штриха смещён ${hDir} (на ${Math.abs(horizontalShiftPct)}%) и ${vDir} (на ${Math.abs(verticalShiftPct)}%): проверь, попадает ли точка опоры под центр тяжести.`);
+          } else {
+            issues.push(`Проследи единую линию действия от макушки через позвоночник к опорной ноге: резкие изломы делают позу деревянной.`);
+          }
+          fixes.push(`Пройдись широкой кистью «Пластики» вдоль спины и бедер, чтобы сделать изгиб силуэта более плавным и собранным.`);
+        }
+
+        if (hasFocus('Симметрия лица и посадка глаз')) {
+          if (symmetryScore < 65) {
+            issues.push(`Высокая асимметрия (${symmetryScore}%): если голова не в сильном повороте 3/4, проверь, не уехал ли один глаз выше другого или не перекосилась ли челюсть.`);
+          } else {
+            issues.push(`Проверь расстояние между глазами (около одного глаза по ширине) и совпадение центральной оси лица с переносицей и подбородком.`);
+          }
+          fixes.push(`Переключи скетч в «Ч/Б тон» и «Отзеркалить» — свежим взглядом сразу будет видно, какой глаз или скулу нужно сдвинуть «Пластикой».`);
+        }
+
+        if (contrastScore < 25) {
+          issues.push(`Низкий тональный контраст (${contrastScore}/100): набросок слишком бледный, из-за чего контуры форм читаются неуверенно.`);
+          fixes.push(`Уплотни ключевые контурные линии перед лайном или подними контраст слоя со скетчем.`);
+        }
+
+        return {
+          metrics: { density: `${darkDensity}%`, contrast: `${contrastScore}/100`, symmetry: `${symmetryScore}%` },
+          summary,
+          strengths,
+          issues,
+          fixes
+        };
+      }
+
+      function renderAnalysisResult(report) {
+        document.getElementById('aiStateLoading').classList.add('hidden');
+        document.getElementById('aiStateEmpty').classList.add('hidden');
+        document.getElementById('aiStateResult').classList.remove('hidden');
+
+        document.getElementById('resMetricsBar').innerHTML = `
+          <div class="glass-card rounded-xl p-2.5 text-center">
+            <span class="text-[10px] text-slate-400 block">Плотность штриха</span>
+            <span class="text-sm font-mono font-bold text-accentBlue">${report.metrics.density}</span>
+          </div>
+          <div class="glass-card rounded-xl p-2.5 text-center">
+            <span class="text-[10px] text-slate-400 block">Контраст тона</span>
+            <span class="text-sm font-mono font-bold text-accentPurple">${report.metrics.contrast}</span>
+          </div>
+          <div class="glass-card rounded-xl p-2.5 text-center">
+            <span class="text-[10px] text-slate-400 block">Симметрия масс</span>
+            <span class="text-sm font-mono font-bold text-accentRose">${report.metrics.symmetry}</span>
+          </div>
+        `;
+
+        document.getElementById('resSummary').textContent = report.summary;
+
+        document.getElementById('resStrengths').innerHTML = report.strengths.map(item => `
+          <li class="flex items-start gap-2">
+            <span class="text-emerald-400 font-bold mt-0.5">✓</span>
+            <span>${item}</span>
+          </li>
+        `).join('');
+
+        document.getElementById('resIssues').innerHTML = report.issues.map(item => `
+          <li class="flex items-start gap-2">
+            <span class="text-accentRose font-bold mt-0.5">•</span>
+            <span>${item}</span>
+          </li>
+        `).join('');
+
+        document.getElementById('resFixes').innerHTML = report.fixes.map((item, idx) => `
+          <li class="flex items-start gap-2.5">
+            <span class="w-5 h-5 rounded-full bg-accentBlue/25 text-blue-300 border border-blue-400/30 text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+            <span>${item}</span>
+          </li>
+        `).join('');
+      }
+
+      function runSketchAnalysis() {
+        if (!state.sketchDataUrl) {
+          showToast('Сначала загрузи или вставь скетч!');
+          return;
+        }
+
+        const checkedBoxes = Array.from(document.querySelectorAll('.focus-checkbox:checked')).map(cb => cb.value);
+        const focusZones = checkedBoxes.length > 0
+          ? checkedBoxes
+          : ['Анатомия и пропорции', 'Перспектива и ракурс', 'Поза и динамика (линия действия)', 'Симметрия лица и посадка глаз'];
+
+        const btn = document.getElementById('analyzeSketchBtn');
+        const stateEmpty = document.getElementById('aiStateEmpty');
+        const stateLoading = document.getElementById('aiStateLoading');
+        const stateResult = document.getElementById('aiStateResult');
+        document.getElementById('loadingStyleLabel').textContent = state.selectedStyle;
+
+        btn.disabled = true;
+        btn.classList.add('opacity-60', 'cursor-not-allowed');
+        stateEmpty.classList.add('hidden');
+        stateResult.classList.add('hidden');
+        stateLoading.classList.remove('hidden');
+
+        setTimeout(() => {
+          try {
+            const report = buildLocalSketchReport(state.selectedStyle, focusZones);
+            renderAnalysisResult(report);
+            showToast('Разбор скетча готов!');
+          } catch (err) {
+            stateLoading.classList.add('hidden');
+            stateEmpty.classList.remove('hidden');
+            showToast('Ошибка при обработке изображения');
+          } finally {
+            btn.disabled = false;
+            btn.classList.remove('opacity-60', 'cursor-not-allowed');
+          }
+        }, 320);
+      }
+
+      document.addEventListener('click', (e) => {
+        const copyTarget = e.target.closest('[data-copy-hex]');
+        if (copyTarget) {
+          copyHex(copyTarget.getAttribute('data-copy-hex'));
+          return;
+        }
+
+        const extractedTarget = e.target.closest('[data-select-extracted]');
+        if (extractedTarget) {
+          const hex = extractedTarget.getAttribute('data-select-extracted');
+          setBaseColorFromHex(hex);
+          showToast(`Выбран цвет со скрина: ${hex}`);
+          return;
+        }
+
+        const savedSelectTarget = e.target.closest('[data-select-saved]');
+        if (savedSelectTarget) {
+          const hex = savedSelectTarget.getAttribute('data-select-saved');
+          setBaseColorFromHex(hex);
+          copyHex(hex);
+          return;
+        }
+
+        const savedRemoveTarget = e.target.closest('[data-remove-saved]');
+        if (savedRemoveTarget) {
+          const idx = parseInt(savedRemoveTarget.getAttribute('data-remove-saved'), 10);
+          if (!Number.isNaN(idx)) {
+            state.savedPalette.splice(idx, 1);
+            persistSavedPalette();
+            renderSavedPalette();
+            showToast('Цвет удалён из палитры');
+          }
+        }
+      });
+
+      document.getElementById('loadDemoRefBtn').addEventListener('click', loadDemoReference);
+      document.getElementById('addToPaletteBtn').addEventListener('click', addCurrentToSavedPalette);
+      document.getElementById('activeColorSwatch').addEventListener('click', () => copyHex(state.hex));
+      document.getElementById('copyActiveHexBtn').addEventListener('click', () => copyHex(state.hex));
+
+      document.getElementById('copyAllSavedBtn').addEventListener('click', () => {
+        if (state.savedPalette.length === 0) {
+          showToast('Палитра пуста');
+          return;
+        }
+        copyTextToClipboard(state.savedPalette.join(', '), 'Вся палитра скопирована в буфер');
+      });
+
+      document.getElementById('clearSavedBtn').addEventListener('click', () => {
+        state.savedPalette = [];
+        persistSavedPalette();
+        renderSavedPalette();
+        showToast('Рабочая палитра очищена');
+      });
+
+      document.getElementById('hueSlider').addEventListener('input', (e) => {
+        setBaseColorFromHSL(parseInt(e.target.value, 10), state.s, state.l);
+      });
+      document.getElementById('satSlider').addEventListener('input', (e) => {
+        setBaseColorFromHSL(state.h, parseInt(e.target.value, 10), state.l);
+      });
+      document.getElementById('lightSlider').addEventListener('input', (e) => {
+        setBaseColorFromHSL(state.h, state.s, parseInt(e.target.value, 10));
+      });
+
+      document.getElementById('hexInputField').addEventListener('input', (e) => {
+        let val = e.target.value.trim();
+        if (!val.startsWith('#')) val = '#' + val;
+        if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+          setBaseColorFromHex(val);
+        }
+      });
+
+      const refInput = document.getElementById('refUploadInput');
+      const refDropZone = document.getElementById('refDropZone');
+
+      refInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = ev => loadImageToReferenceCanvas(ev.target.result);
+          reader.readAsDataURL(file);
+        }
+      });
+
+      refDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        refDropZone.classList.add('border-accentPurple');
+      });
+      refDropZone.addEventListener('dragleave', () => {
+        refDropZone.classList.remove('border-accentPurple');
+      });
+      refDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        refDropZone.classList.remove('border-accentPurple');
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = ev => loadImageToReferenceCanvas(ev.target.result);
+          reader.readAsDataURL(file);
+        }
+      });
+
+      document.getElementById('btnFlipHorizontal').addEventListener('click', () => {
+        state.sketchFlipped = !state.sketchFlipped;
+        updateSketchPreviewFilters();
+      });
+
+      document.getElementById('btnGrayscale').addEventListener('click', () => {
+        state.sketchGrayscale = !state.sketchGrayscale;
+        updateSketchPreviewFilters();
+      });
+
+      document.getElementById('btnProportionGrid').addEventListener('click', () => {
+        state.sketchGrid = !state.sketchGrid;
+        updateSketchPreviewFilters();
+      });
+
+      document.querySelectorAll('.style-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('.style-chip').forEach(c => {
+            c.className = 'style-chip px-3 py-2.5 rounded-xl text-xs font-semibold border text-center transition bg-white/5 border-white/10 text-slate-300 hover:bg-white/10';
+          });
+          chip.className = 'style-chip px-3 py-2.5 rounded-xl text-xs font-semibold border text-center transition bg-accentPurple/25 border-accentPurple text-white';
+          state.selectedStyle = chip.getAttribute('data-style');
+          document.getElementById('analysisStyleTag').textContent = state.selectedStyle;
+        });
+      });
+
+      document.getElementById('analyzeSketchBtn').addEventListener('click', runSketchAnalysis);
+
+      const sketchInput = document.getElementById('sketchUploadInput');
+      const sketchDropZone = document.getElementById('sketchDropZone');
+
+      sketchInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleSketchFile(file);
+      });
+
+      sketchDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        sketchDropZone.classList.add('border-accentRose');
+      });
+      sketchDropZone.addEventListener('dragleave', () => {
+        sketchDropZone.classList.remove('border-accentRose');
+      });
+      sketchDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        sketchDropZone.classList.remove('border-accentRose');
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) handleSketchFile(file);
+      });
+
+      window.addEventListener('paste', (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          if (item.type && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (!file) continue;
+            if (state.activeTab === 'color') {
+              const reader = new FileReader();
+              reader.onload = ev => loadImageToReferenceCanvas(ev.target.result);
+              reader.readAsDataURL(file);
+            } else {
+              handleSketchFile(file);
+            }
+            break;
+          }
+        }
+      });
+
+      drawColorWheel();
+      syncColorStudioUI();
+      renderExtractedSwatches();
+      renderSavedPalette();
+      setupColorWheelInteraction();
+      setupReferenceEyedropper();
+    });
+  </script>
+</body>
+  </html>
